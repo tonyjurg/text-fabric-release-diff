@@ -1,3 +1,5 @@
+[![Project Status: WIP – Initial development is in progress, but there has not yet been a stable, usable release suitable for the public.](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip) 
+
 # Text-Fabric Release Diff
 
 Compare two Text-Fabric dataset versions in the browser. Inspect features, metadata, edges, node counts, missing references and token sequences by passage. Export the results as Markdown, JSON or CSV.
