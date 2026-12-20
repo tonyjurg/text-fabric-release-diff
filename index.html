@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com https://openrouter.ai; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Text-Fabric Release Diff</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="engine.js"></script>
+    <script defer src="sources.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap line">
+        <a class="brand" href="./index.html"
+          ><img src="logo.svg" width="35" height="35" alt="" />Text-Fabric <span>Release Diff</span></a
+        >
+        <nav>
+          <button id="guide" class="plain" aria-label="Guide">
+            <i data-icon="guide"></i><span>Guide</span>
+          </button>
+          <a
+            class="plain"
+            href="https://github.com/annotation/text-fabric"
+            target="_blank"
+            rel="noopener"
+            aria-label="Text-Fabric on GitHub"
+            ><i data-icon="github"></i><span>Text-Fabric</span><i data-icon="external"></i
+          ></a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="line heading">
+        <div>
+          <div class="title">
+            <h1>Compare releases</h1>
+            <span id="demo"><i data-icon="flask"></i>Example data</span>
+          </div>
+          <p>
+            Inspect feature changes, passage references and node counts across two Text-Fabric builds.
+          </p>
+        </div>
+        <button id="reset"><i data-icon="plus"></i>New comparison</button>
+      </div>
+      <div class="builds">
+        <button class="source" id="left"></button><button class="source" id="right"></button>
+        <button id="swap" title="Swap builds" aria-label="Swap builds"><i data-icon="swap"></i></button>
+      </div>
+      <div id="progress" role="status" hidden></div>
+      <div id="results" hidden>
+        <div class="line reportHead">
+          <h2>Comparison report</h2>
+          <div class="actions">
+            <button id="ai" class="accent"><i data-icon="spark"></i>AI analysis</button>
+            <div class="anchor">
+              <button id="export" class="primary" aria-expanded="false">
+                <i data-icon="download"></i>Export report<i data-icon="down"></i>
+              </button>
+              <div id="menu" hidden>
+                <button data-format="md">Markdown report</button
+                ><button data-format="json">JSON report</button
+                ><button data-format="csv">Feature CSV</button
+                ><button data-format="refs">Passage changes CSV</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="stats"></div>
+        <div id="warning" hidden></div>
+        <section class="panel">
+          <div class="tabs">
+            <button data-tab="features">Features</button><button data-tab="passages">Passages</button
+            ><button data-tab="nodes">Node types</button>
+          </div>
+          <div class="line tools">
+            <label class="search"
+              ><i data-icon="search"></i
+              ><input id="query" type="search" aria-label="Search report" placeholder="Search features…"
+            /></label>
+            <div class="actions">
+              <select id="kind" aria-label="Feature type">
+                <option value="">All types</option>
+                <option>node</option>
+                <option>edge</option>
+                <option>config</option></select
+              ><select id="filter" aria-label="Change status"></select>
+            </div>
+          </div>
+          <div id="note"></div>
+          <div id="rows"></div>
+          <div class="line" id="pager"></div>
+        </section>
+      </div>
+      <footer>
+        <span><i data-icon="shield"></i>Local files are processed in your browser.</span
+        ><button class="plain" id="example">Load example</button>
+      </footer>
+    </main>
+    <dialog id="picker">
+      <div class="line">
+        <h2 id="pickTitle">Select build</h2>
+        <button class="plain close" aria-label="Close">×</button>
+      </div>
+      <div class="tabs">
+        <button data-input="local"><i data-icon="folder"></i>Local files</button
+        ><button data-input="github"><i data-icon="github"></i>GitHub</button>
+      </div>
+      <section id="local">
+        <div id="drop">
+          <i data-icon="upload"></i><strong>Drop a ZIP or .tf files here</strong>
+          <p>Choose a single build directory or a ZIP with multiple versions.</p>
+          <div class="actions">
+            <button id="choose" class="primary">Choose files</button
+            ><button id="directory">Choose folder</button>
+          </div>
+          <input type="file" id="file" hidden multiple accept=".tf,.zip" /><input
+            type="file"
+            id="folder"
+            hidden
+            webkitdirectory
+            multiple
+          />
+        </div>
+        <label id="versions" hidden>Build directory<select id="version"></select></label>
+      </section>
+      <section id="github" hidden>
+        <label
+          >Public repository<input id="repo" placeholder="CenterBLC/N1904" autocomplete="off"
+        /></label>
+        <label>Branch, tag or commit<input id="ref" value="main" /></label>
+        <label>Directory containing .tf files<input id="path" placeholder="tf/1.0.0" /></label>
+        <p>
+          Reads public files directly from GitHub at a fixed commit. Large datasets may load faster from
+          a local ZIP.
+        </p>
+      </section>
+      <label
+        >Build label (optional)<input id="label" maxlength="100" placeholder="Use the source name"
+      /></label>
+      <p id="pickMessage" role="status"></p>
+      <div class="actions end">
+        <button class="close">Cancel</button><button id="use" class="primary">Use build</button>
+      </div>
+    </dialog>
+    <dialog id="help">
+      <div class="line">
+        <h2>Comparison guide</h2>
+        <button class="plain close" aria-label="Close">×</button>
+      </div>
+      <h3>Choose two builds</h3>
+      <p>
+        Start a new comparison or select a build card. Use one directory of UTF-8 .tf files per side. You
+        can mix local and public GitHub sources. The example uses invented annotations and reference
+        changes.
+      </p>
+      <h3>Read the feature table</h3>
+      <p>
+        Expand a row to inspect metadata and up to 12 examples. Node values are matched by numeric ID and
+        edges by ordered pair. For oslots, each source node’s complete slot set counts as one assignment.
+        Renumbering can produce extensive changes without changing the text.
+      </p>
+      <h3>Check missing references</h3>
+      <p>
+        Repeated labels count once, with all node IDs listed under Passages. The tool reads sectionTypes
+        and sectionFeatures from otext.tf, finds section nodes in otype.tf and links them by slot
+        containment in oslots.tf. It compares full labels at the deepest section level. A renamed
+        reference appears as a removal and an addition. A missing reference alone does not establish text
+        loss.
+      </p>
+      <h3>Keep a record</h3>
+      <p>
+        Export Markdown for a release note, JSON for detailed results, or CSV for analysis. Exports
+        include all rows regardless of filters. Local files stay in this browser. Optional AI analysis
+        sends a previewable summary only when requested.
+      </p>
+      <p>
+        <a
+          target="_blank"
+          rel="noopener"
+          href="https://annotation.github.io/text-fabric/tf/about/fileformats.html"
+          >Text-Fabric file format ↗</a
+        >
+      </p>
+    </dialog>
+    <dialog id="analysis">
+      <div class="line">
+        <h2>AI analysis</h2>
+        <button class="plain close" aria-label="Close">×</button>
+      </div>
+      <p>
+        Ask OpenRouter to explain the likely impact on queries, citations and reproducibility. Review the
+        summary before sending it to OpenRouter and its model provider. Usage may incur charges.
+      </p>
+      <details>
+        <summary>Preview outgoing summary</summary>
+        <pre id="preview"></pre>
+      </details>
+      <label
+        >OpenRouter model ID<input
+          id="model"
+          value="openai/gpt-4o-mini"
+          autocomplete="off"
+          spellcheck="false"
+      /></label>
+      <label
+        >OpenRouter API key<input
+          id="key"
+          type="password"
+          placeholder="sk-or-…"
+          autocomplete="off"
+          spellcheck="false"
+      /></label>
+      <p>
+        Use a spending-limited key. The app clears the field on submission or close and does not save the
+        key.
+      </p>
+      <button class="primary" id="analyze"><i data-icon="spark"></i>Send summary &amp; analyze</button>
+      <p id="response" role="status"></p>
+    </dialog>
+  </body>
+</html>
