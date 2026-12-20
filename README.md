@@ -2,20 +2,11 @@
 
 Compare two Text-Fabric dataset versions in the browser. Inspect features, metadata, edges, node counts, missing references and token sequences by passage. Export the results as Markdown, JSON or CSV.
 
-**[BHSA-2017-2021.html](examples/BHSA-2017-2021.html)** is a standalone copy of the interactive report. On GitHub, select **Download raw file** and open the saved HTML in a browser. You can inspect and export the comparison offline without an account or API key. Recomputing from GitHub requires an internet connection.
+**[BHSA-2017-2021.html](examples/BHSA-2017-2021.html)** is a standalone copy of the interactive report. On GitHub, select **Download raw file** and open the saved HTML in a browser. You can inspect and export the comparison offline. Recomputing from GitHub requires an internet connection.
 
-## Choose a build
+## One browser app
 
-| | Online version | Optional local version |
-| --- | --- | --- |
-| Files to serve | `docs/` only | `build/local/` on your own computer |
-| Comparison | In your browser | In your browser |
-| Public GitHub imports | Anonymous | Anonymous |
-| Credentials | No prompt, field, account, token or API key | Only optional OpenRouter analysis accepts a key |
-| AI integration | Absent from all published assets | Separate extension enabled only on loopback or a local file |
-| Setup | Static files, no build step | Run `python scripts/build.py --local` |
-
-**Publish only `docs/`.** Keep the repository root, `local/`, and `build/local/` out of the web deployment. Opening the online version on localhost does not add AI. It has no provider code or credential form. Query parameters cannot turn it on. The online page restricts network connections to GitHub's public API and raw file host. The comparison worker makes anonymous GitHub requests only for a GitHub source. Local files are read on your device.
+The same static files in `docs/` run on GitHub Pages and on your computer. All comparison results come from the selected Text-Fabric files. Local files stay on your device. Public GitHub imports make anonymous requests to GitHub's API and raw file host. No account, API key or backend is needed.
 
 ## Start with a real comparison
 
@@ -95,27 +86,9 @@ The table reports changed assignments, including newly present and absent values
 - **JSON** includes sources, timestamp, feature fingerprints, metadata changes, examples, passage IDs, slot spans and duplicate-label diagnostics. It is a summary, not a patch.
 - **Feature CSV** includes all feature counts and changed header keys.
 - **Passage changes CSV** records each added or removed reference and its source IDs and spans. It is disabled when references cannot be compared.
-
 - **Token changes CSV** records each differing passage, its first changed position, both section IDs and token counts, and the changed spans as JSON excerpts.
 
 Search and display filters do not restrict exports. CSV text starting with formula-like characters is prefixed with an apostrophe. Use JSON for literal values. Review exports before sharing, since samples and metadata can contain corpus text or private information.
-
-## Local build only · optional OpenRouter analysis
-
-Generate the local variant from a trusted checkout. It is separate from the published directory. Run these commands from the repository root.
-
-```sh
-python scripts/build.py --local
-python -m http.server 8001 --bind 127.0.0.1 --directory build/local
-```
-
-Open [the local build](http://127.0.0.1:8001/). The extension in `local/extension.js` mounts only on `127.0.0.1`, `localhost`, `[::1]` or a local file. Output under `build/` is ignored by Git. Do not deploy it.
-
-Select **Local AI analysis**, inspect **Preview outgoing summary**, set a model ID available to your account, and enter a spending-limited OpenRouter API key. The prefilled model is editable. Click **Send summary & analyze** to make a request. Charges may apply. Only run this on a trusted copy of the app.
-
-The request goes directly to OpenRouter, which routes it to a model provider. It includes a review prompt, counts, up to 60 changed feature names and statistics, up to 30 node type names and counts, and aggregate reference counts. Raw files, feature values, build paths and individual references are omitted. Feature or type names can themselves be sensitive. The key is used in the Authorization header. The app does not persist it in local storage or include it in reports. Never commit a key to this repository.
-
-The returned interpretation appears as plain text, is marked unverified in Markdown and is kept under a separate `ai` field in JSON. Check interpretations against the underlying data. The automated browser test simulates the API response without using credits.
 
 ## Scope and limits
 
@@ -123,7 +96,7 @@ Use a modern browser with Web Workers, BigInt, and DecompressionStream with defl
 
 ## Validation and development
 
-The online app under `docs/` is plain HTML, CSS and JavaScript. No CDN scripts or external fonts are loaded. The engine is in `engine.js`, file readers in `sources.js`, worker entry point in `worker.js`, and UI and exports in `app.js`.
+The app under `docs/` is plain HTML, CSS and JavaScript. No CDN scripts or external fonts are loaded. The engine is in `engine.js`, file readers in `sources.js`, worker entry point in `worker.js`, and UI and exports in `app.js`.
 
 Run the core tests with Node.js 22 or later.
 
@@ -131,7 +104,7 @@ Run the core tests with Node.js 22 or later.
 node --test tests/engine.test.js
 ```
 
-Browser checks cover the online report, GitHub rate-limit handling, filtering, local inputs, exports, the local-only extension and its off-host guard. They use Python and Playwright. Set the CHROMIUM environment variable to use an existing executable.
+Browser checks cover the online report, GitHub rate-limit handling, filtering, local inputs, exports, anonymous requests and the offline standalone report. They use Python and Playwright. Set the CHROMIUM environment variable to use an existing executable.
 
 ```sh
 python -m pip install playwright
@@ -145,4 +118,3 @@ To check a build against itself, select the same BHSA directory for both inputs.
 
 - [Text-Fabric file format](https://annotation.github.io/text-fabric/tf/about/fileformats.html)
 - [Text-Fabric reference reader](https://github.com/annotation/text-fabric/blob/master/tf/core/data.py)
-- [OpenRouter API](https://openrouter.ai/docs/api/reference/overview)

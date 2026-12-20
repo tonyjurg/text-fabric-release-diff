@@ -12,7 +12,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
-subprocess.run([sys.executable, root / "scripts/build.py", "--local"], check=True)
+subprocess.run([sys.executable, root / "scripts/build.py"], check=True)
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=root))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
@@ -40,8 +40,16 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     base = f"http://127.0.0.1:{server.server_port}/"
-    page.goto(base+"docs/?ai=1&local=1")
-    assert page.locator("#ai, #analysis, #key, input[type=password]").count() == 0
+    external = []
+
+    def observe(request):
+        if request.url.startswith(("http://", "https://")) and not request.url.startswith(base):
+            external.append((request.url, request.method, "authorization" in request.headers))
+
+    page.on("request", observe)
+    page.goto(base + "docs/")
+    assert page.locator("input[type=password]").count() == 0
+    assert not external
     assert page.locator(".stat strong").all_text_contents() == ["114","2","1","0"]
     assert page.locator(".tokens tbody tr").count() == 5
     assert "Genesis 24:10" in page.inner_text("#rows")
@@ -51,6 +59,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector("#progress:has-text('failed')")
     assert page.locator("input[type=password]").count()==0
     page.unroute("https://api.github.com/**")
+    external.clear()
     page.click("#bhsa")
     assert page.locator(".tokens tbody tr").count() == 5
     page.click("[data-tab=features]")
@@ -67,6 +76,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         page.wait_for_selector("#version")
         page.select_option("#version", ["baseline/", "target/"][i])
         page.click("#use")
+    page.wait_for_selector("#picker", state="hidden")
     page.wait_for_selector(".file")
     assert page.locator(".stat strong").all_text_contents() == ["2", "1", "0", "2"]
     page.click("[data-tab=passages]")
@@ -85,7 +95,6 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         with page.expect_download() as save:
             page.click(f"[data-format={fmt}]")
         data = save.value.path().read_text()
-        assert "dummy-test-key" not in data
         assert ("P0" if fmt == "refs" else "extra") in data
         if fmt == "json":
             assert len(json.loads(data)["features"]) == 5
@@ -94,8 +103,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click("#right")
     page.set_input_files("#folder", folder)
     page.click("#use")
+    page.wait_for_selector("#picker", state="hidden")
     page.wait_for_selector(".file")
     assert page.locator(".stat strong").all_text_contents() == ["0"]*4
+    assert not external, external
     page.click("#left")
     page.click("[data-input=github]")
     page.fill("#repo","owner/test")
@@ -107,35 +118,20 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.route("https://raw.githubusercontent.com/**",lambda r:r.fulfill(
         body=(folder/r.request.url.split("/")[-1]).read_bytes()))
     page.click("#use")
+    page.wait_for_selector("#picker", state="hidden")
     page.wait_for_selector(".file")
     assert page.locator(".stat strong").all_text_contents() == ["0"]*4
-    page.goto(base+"build/local/")
-    assert page.locator(".tokens tbody tr").count() == 5
-    sent = []
-    def fake_ai(route):
-        sent.append(route.request.post_data_json)
-        route.fulfill(json={"choices": [{"message": {"content": "Sample interpretation"}}]})
-    page.route("https://openrouter.ai/**", fake_ai)
-    page.click("#ai")
-    page.fill("#key", "dummy-test-key")
-    page.click("#analyze")
-    page.wait_for_selector("text=Sample interpretation")
-    assert len(sent) == 1 and "ארם" not in str(sent) and "dummy-test-key" not in str(sent)
-    assert not page.input_value("#key")
-    page.click("#analysis .close")
-    # Even if the local build is inadvertently served on a public origin,
-    # its extension must not create a credential form.
-    def remote(route):
-        path=route.request.url.split("example.test/")[-1] or "index.html"
-        route.fulfill(path=root/"build/local"/path)
-    page.route("https://example.test/**",remote)
-    page.goto("https://example.test/")
-    assert page.locator(".stat").count() == 4
-    assert page.locator("#ai, #analysis, #key, input[type=password]").count() == 0
+    assert "owner/test" in page.inner_text("#left")
+    assert any(url.startswith("https://raw.githubusercontent.com/") for url, _, _ in external)
+    for url, method, authenticated in external:
+        assert url.startswith(("https://api.github.com/", "https://raw.githubusercontent.com/"))
+        assert method == "GET" and not authenticated
+    external.clear()
     page.context.set_offline(True)
     page.goto((root/"examples"/"BHSA-2017-2021.html").as_uri())
     assert page.locator(".tokens tbody tr").count() == 5
-    assert page.locator("#ai, input[type=password]").count() == 0
+    assert page.locator("input[type=password]").count() == 0
+    assert not external, external
     assert not errors, errors
     browser.close()
 server.shutdown()
