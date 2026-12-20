@@ -34,7 +34,7 @@ select {
 button,
 a.plain,
 footer span,
-#demo,
+#saved,
 .title,
 .actions,
 .brand,
@@ -189,7 +189,7 @@ p {
 .title {
   gap: 14px;
 }
-#demo,
+#saved,
 .badge {
   display: inline-flex;
   font-size: 12px;
@@ -201,7 +201,7 @@ p {
   font-weight: 550;
   gap: 5px;
 }
-#demo svg,
+#saved svg,
 .badge svg {
   height: 14px;
   width: 14px;

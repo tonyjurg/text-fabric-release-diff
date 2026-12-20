@@ -19,7 +19,7 @@ Compare two Text-Fabric dataset versions in the browser. Inspect features, metad
 
 ## Start with a real comparison
 
-The app opens on the **BHSA 2017 → 2021** report. This is a saved browser export. Viewing, filtering and exporting it requires no corpus download. Choose **Recompute from GitHub** to read the two pinned datasets again (approximately 330 MB before transport compression). Use a desktop browser for this operation. Choose **New comparison** for your own data or **Greek test example** for a small synthetic demonstration.
+The app opens on the **BHSA 2017 → 2021** report. This is a saved browser export. Viewing, filtering and exporting it requires no corpus download. Choose **Recompute from GitHub** to read the two pinned datasets again (approximately 330 MB before transport compression). Use a desktop browser for this operation. Choose **New comparison** for your own data. Select **BHSA example** to return to the saved report.
 
 | BHSA measure | 2017 | 2021 | Net change |
 | --- | ---: | ---: | ---: |
@@ -68,7 +68,7 @@ Open [the online build preview](http://127.0.0.1:8000/). You can also open `docs
 Choose **New comparison** and set a baseline and target. The report starts when both are selected. Swap the direction using the button between builds. Assign distinct build labels if your local directories share the same name.
 
 - **Local** — choose a folder, a group of UTF-8 `.tf` files, or one ZIP per side. If multiple directories contain features, select the directory for one version. A separate add-on directory can be compared on its own. Full passage reconstruction needs the structural files in each selection.
-- **GitHub** — enter a public repository, branch, tag or commit and the exact directory containing the files. Try `CenterBLC/N1904`, `main`, `tf/1.0.0`. The app resolves the revision to a commit and reads from that commit. For a reproducible second run, use the SHA recorded in the report. GitHub API limits, archived LFS pointers or network restrictions may require local input.
+- **GitHub** — enter a public repository, branch, tag or commit and the exact directory containing the files. For BHSA, use `ETCBC/bhsa`, `master` and the directories `tf/2017` and `tf/2021`. The app resolves the revision to a commit and reads from that commit. For a reproducible second run, use the SHA recorded in the report. GitHub API limits, archived LFS pointers or network restrictions may require local input.
 
 If GitHub rejects an import or limits requests, retry later or use a local folder or ZIP. Private dataset comparisons use local files. Do not enter credentials into repository, revision, path or label fields.
 
@@ -139,7 +139,7 @@ python -m playwright install chromium
 python tests/browser.py
 ```
 
-The example directories are also suitable for manual folder and archive tests. For an independent check, compare [N1904 1.0.0 at the tested commit](https://github.com/CenterBLC/N1904/tree/def0fd230b9ab77c11c371b273d020b1a573c884/tf/1.0.0) with itself. The test run found 61 unchanged features, 137,779 word nodes, 7,944 verse nodes and 7,943 unique references. The label I_Peter 4:1 occurs at nodes 390000 and 390001. The dataset itself is not included here.
+To check a build against itself, select the same BHSA directory for both inputs. All features should be unchanged, with zero reference and token differences. The browser tests use temporary files for import checks. BHSA 2017 → 2021 is the only bundled comparison. Run `python scripts/standalone.py` after changing the web assets to regenerate the standalone HTML.
 
 ### Technical references
 

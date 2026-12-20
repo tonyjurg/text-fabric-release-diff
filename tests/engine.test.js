@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { parse, compare, diff } = require("../docs/engine.js");
-const { example, local } = require("../docs/sources.js");
+const { local } = require("../docs/sources.js");
 const src = (obj) => new Map(Object.entries(obj).map(([k, v]) => [k, () => v]));
 const node = (s) => parse("f", "@node\n\n" + s);
 const edge = (s) => parse("e", "@edge\n\n" + s);
@@ -52,89 +52,91 @@ test("malformed records do not become empty builds", () => {
   ])
     assert.throws(() => parse("bad", bad));
 });
-test("fixture files match the demo", () => {
-  for (const newer of [false, true])
-    for (const [k, v] of Object.entries(example(newer)))
-      assert.equal(
-        fs.readFileSync(__dirname + "/../examples/v1." + Number(newer) + "/" + k + ".tf", "utf8"),
-        v,
-      );
-});
-test("complete example and duplicate-aware references", async () => {
-  const x = example(false),
-    y = example(true);
-  const r = await compare(src(x), src(y));
-  assert.equal(r.features.length, 16);
-  assert.equal(r.features.filter((f) => f.status === "modified").length, 4);
+// Minimal parser inputs, kept entirely in the test process.
+function sections(start = 9) {
+  return {
+    otext: "@config\n@sectionTypes=group,item\n@sectionFeatures=group,item\n\n",
+    otype: `@node\n\n1-8\tslot\n${start}-${start + 1}\tgroup\n${start + 2}-${start + 5}\titem\n`,
+    oslots: `@edge\n\n${start}\t1-4\n5-8\n1-2\n3-4\n5-6\n7-8\n`,
+    group: `@node\n\n${start}\tA\nB\n`,
+    item: `@node\n@valueType=int\n\n${start + 2}\t1\n2\n1\n2\n`,
+    text: "@node\n\n1-8\tx\n",
+  };
+}
+test("the standalone report embeds the current site sources and BHSA data", () => {
+  const html = fs.readFileSync(__dirname + "/../examples/BHSA-2017-2021.html", "utf8");
+  for (const name of ["sources.js", "engine.js", "bhsa.js"])
+    assert.ok(html.includes(fs.readFileSync(__dirname + "/../docs/" + name, "utf8")));
   assert.deepEqual(
-    r.passages.rows.filter((v) => v.status === "removed").map((v) => v.labels),
+    fs.readdirSync(__dirname + "/../examples").filter((n) => !n.startsWith(".")),
+    ["BHSA-2017-2021.html"],
+  );
+});
+test("a relabeled item yields one removed and one added reference", async () => {
+  const x = sections(),
+    y = sections();
+  y.item += "12\t3\n";
+  const r = await compare(src(x), src(y));
+  assert.deepEqual(
+    r.passages.rows.map((v) => [v.status, v.labels]),
     [
-      ["John", 1, 3],
-      ["John", 2, 3],
+      ["removed", ["A", 2]],
+      ["added", ["A", 3]],
     ],
   );
-  assert.equal(r.features.find((f) => f.name === "dependency").modified, 2);
-  const dup = { ...x, verse: x.verse + "29\t1\n" };
-  const d = await compare(src(x), src(dup));
-  assert.equal(d.passages.duplicates[1][0].repeats[0].id, 29);
-  assert.equal(d.passages.rows.length, 1);
+  assert.equal(r.features.find((f) => f.name === "item").modified, 1);
 });
 test("changing IDs alone preserves passage keys", async () => {
-  const x = example(false),
-    y = { ...x };
-  for (const k of ["otype", "verse", "chapter", "book", "oslots"])
-    y[k] = x[k].replace(/^(2[5-9]|3[0-3])(?=\t|-)|(?<=-)(2[5-9]|3[0-3])(?=\t)/gm, (m) =>
-      String(Number(m) + 100),
-    );
-  const r = await compare(src(x), src(y));
-  assert.equal(r.passages.after, 6);
+  const r = await compare(src(sections()), src(sections(101)));
+  assert.equal(r.passages.after, 4);
   assert.equal(r.passages.rows.length, 0);
   assert.ok(r.features.find((f) => f.name === "otype").changes);
 });
 test("partial builds still report features", async () => {
-  const a = example(false);
+  const a = sections();
   delete a.oslots;
-  const r = await compare(src(a), src(example(true)));
+  const r = await compare(src(a), src(sections()));
   assert.ok(r.passages.error);
   assert.deepEqual(r.passages.rows, []);
   assert.equal(r.features.find((f) => f.name === "oslots").status, "added");
 });
 test("incompatible and overlapping hierarchies produce no spurious deletions", async () => {
-  const x = example(false);
+  const x = sections();
   for (const y of [
-    { ...x, otext: x.otext.replace("book", "work") },
-    { ...x, oslots: x.oslots.replace("13-24", "12-24") },
+    { ...x, otext: x.otext.replace("group", "part") },
+    { ...x, oslots: x.oslots.replace("5-8", "4-8") },
   ]) {
     const r = await compare(src(x), src(y));
     assert.ok(r.passages.error);
-    assert.equal(r.passages.rows.length, 0);
+    assert.deepEqual(r.passages.rows, []);
   }
 });
 test("invalid ZIP and empty file selection are rejected", async () => {
   await assert.rejects(local([new File(["bad"], "test.zip")]));
   await assert.rejects(local([]));
 });
-test("passage alignment detects a split even when the words shift", async () => {
-  const x = example(false),
-    y = example(false);
-  x.text = "@node\n\n1\tארם נהרים\n2\tב\n3\tג\n4\tד\n";
-  y.text = "@node\n\n1\tארם\n2\tנהרים\n3\tב\n4\tג\n5\tד\n";
-  y.oslots = y.oslots.replace("1-4\n5-8", "1-5\n6-8");
+test("passage alignment detects a split and skips incomplete sequences", async () => {
+  const x = sections(),
+    y = sections();
+  x.text = "@node\n\na b\nc\n";
+  y.text = "@node\n\na\nb\nc\n";
+  y.oslots = y.oslots.replace("1-2\n3-4", "1-3\n4");
   const r = await compare(src(x), src(y));
   assert.equal(r.passages.rows.length, 0);
   const t = r.passages.tokens;
-  assert.deepEqual([t.feature, t.compared, t.skipped], ["text", 1, 5]);
-  assert.deepEqual(t.rows[0].before, ["ארם נהרים"]);
-  assert.deepEqual(t.rows[0].after, ["ארם", "נהרים"]);
+  assert.deepEqual([t.feature, t.compared, t.skipped], ["text", 1, 3]);
+  assert.deepEqual(t.rows[0].before, ["a b"]);
+  assert.deepEqual(t.rows[0].after, ["a", "b"]);
   assert.equal(t.rows[0].position, 1);
 });
 test("duplicate labels are excluded from token matching", async () => {
-  const x = example(false);
-  x.verse += "29\t1\n";
-  const t = (await compare(src(x), src(x))).passages.tokens;
-  assert.equal(t.compared, 1);
-  assert.equal(t.skipped, 4);
-  assert.deepEqual(t.rows, []);
+  const x = sections();
+  x.item += "12\t1\n";
+  const p = (await compare(src(x), src(x))).passages;
+  assert.equal(p.duplicates[0][0].repeats[0].id, 12);
+  assert.equal(p.tokens.compared, 2);
+  assert.equal(p.tokens.skipped, 1);
+  assert.deepEqual(p.tokens.rows, []);
 });
 test("published BHSA report has a consistent inventory and all verse sequences", () => {
   const raw = fs.readFileSync(__dirname + "/../docs/bhsa.js", "utf8");

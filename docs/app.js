@@ -40,13 +40,7 @@ const icon = (k) =>
   paths[k] +
   '"/></svg>';
 all("[data-icon]").forEach((i) => (i.outerHTML = icon(i.dataset.icon)));
-const examples = () =>
-  [1, 2].map((n) => ({
-    demo: n,
-    title: "Greek NT · v1." + (n - 1),
-    count: Object.keys(Sources.example(n === 2)).length,
-  }));
-let builds = examples(),
+let builds = [null, null],
   worker,
   run = 0,
   report,
@@ -68,18 +62,12 @@ const labels = {
 const badge = (s) => '<span class="badge ' + s + '">' + icon(s) + labels[s] + "</span>";
 function describe(s) {
   if (s.repo) return s.title + " · " + s.repo + " @ " + s.sha + " / " + s.path;
-  return s.title + (s.demo ? " (synthetic example)" : s.dir ? " / " + s.dir : "");
+  return s.title + (s.dir ? " / " + s.dir : "");
 }
 function source(s, i) {
   const side = i ? "Target" : "Baseline";
   const sub = s
-    ? (s.snapshot
-        ? "ETCBC/bhsa · " + s.path
-        : s.repo
-          ? s.sha.slice(0, 8)
-          : s.demo
-            ? "Synthetic build"
-            : s.dir || "Local files") +
+    ? (s.snapshot ? "ETCBC/bhsa · " + s.path : s.repo ? s.sha.slice(0, 8) : s.dir || "Local files") +
       "  ·  " +
       s.count +
       " features"
@@ -128,8 +116,7 @@ async function refresh() {
   builds.forEach(source);
   $("swap").disabled = !builds.some(Boolean);
   $("swap").title = "Swap builds";
-  $("demo").hidden = !builds.some((s) => s?.demo || s?.snapshot);
-  $("demo").innerHTML = icon("flask") + (builds[0]?.snapshot ? "Saved example" : "Example data");
+  $("saved").hidden = !builds.every((s) => s?.snapshot);
   if (!builds.every(Boolean)) {
     message(
       "Select " +
@@ -204,10 +191,6 @@ async function refresh() {
     }
   }
 }
-$("example").onclick = () => {
-  builds = examples();
-  refresh();
-};
 $("reset").onclick = () => {
   builds = [null, null];
   refresh();
@@ -309,7 +292,7 @@ $("use").onclick = async () => {
       s = { dir, files, title, count: folders.get(dir).size };
     }
     if (ctl !== request) return;
-    if (builds[1 - selected]?.demo || builds[1 - selected]?.snapshot) builds[1 - selected] = null;
+    if (builds[1 - selected]?.snapshot) builds[1 - selected] = null;
     if ($("label").value.trim()) s.title = $("label").value.trim();
     builds[selected] = s;
     $("picker").close();

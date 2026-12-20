@@ -41,7 +41,6 @@
   $("ai").onclick = () => {
     const { features, passages: p, nodes, nodesAvailable } = report;
     const summary = {
-      example: builds.some((s) => s.demo),
       matching:
         "Numeric IDs, ordered edge pairs and whole slot sets for oslots. Renumbering can inflate counts.",
       featureCounts: counts(),

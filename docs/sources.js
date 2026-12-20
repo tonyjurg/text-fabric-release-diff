@@ -149,7 +149,6 @@ const Sources = (() => {
     return { repo, sha, path, items, ref: ref.trim() };
   }
   async function open(s) {
-    if (s.demo) return new Map(Object.entries(example(s.demo === 2)).map(([k, v]) => [k, () => v]));
     if (s.repo)
       return new Map(
         s.items.map((f) => [
@@ -178,48 +177,6 @@ const Sources = (() => {
       );
     return (await local(s.files)).get(s.dir);
   }
-  function example(newer) {
-    const node = (s, t = "str", info = "") => "@node\n@valueType=" + t + "\n" + info + "\n" + s + "\n";
-    const edge = (s, v = false) =>
-      "@edge\n@valueType=str\n" + (v ? "@edgeValues\n" : "") + "\n" + s + "\n";
-    return {
-      otext:
-        "@config\n@sectionTypes=book,chapter,verse\n@sectionFeatures=book,chapter,verse\n@fmt:text-orig-full={text}{after}\n\n",
-      otype: node("1-24\tword\n25\tbook\n26-27\tchapter\n28-33\tverse"),
-      oslots: edge("25\t1-24\n1-12\n13-24\n1-4\n5-8\n9-12\n13-16\n17-20\n21-24"),
-      book: node("25\tJohn"),
-      chapter: node("26\t1\n2", "int"),
-      verse: node("28\t1\n2\n" + (newer ? "4" : "3") + "\n1\n2\n" + (newer ? "5" : "3"), "int"),
-      lemma: node(
-        "ἐν\nἀρχή\nεἰμί\nὁ\n" +
-          (newer ? "λόγος\nπρός\nθεός\nοὗτος" : "λόγου\nπρὸς\nθεοῦ\nτοῦτο") +
-          "\nγίνομαι\nδιά\nαὐτός\nπᾶς",
-      ),
-      text: node("Ἐν\nἀρχῇ\nἦν\nὁ\nλόγος\nπρὸς\nθεόν\nοὗτος\nἐγένετο\nδι’\nαὐτοῦ\nπάντα"),
-      after: node("1-24\t "),
-      pos: node(
-        "prep\nnoun\nverb\nart\nnoun\nprep\nnoun\n" +
-          (newer ? "pron" : "art") +
-          "\nverb\nprep\npron\nadj",
-      ),
-      dependency: edge(
-        "1\t2\tcase\n2\t3\tobl\n4\t5\tdet\n5\t3\t" +
-          (newer ? "nsubj" : "obj") +
-          "\n6\t7\tcase\n7\t3\t" +
-          (newer ? "obl" : "obj"),
-        true,
-      ),
-      case: node("2\tdat\n4-5\tnom\n7\tacc\n8\tnom\n11\tgen"),
-      tense: node(
-        "3\timperfect\n9\taorist",
-        "str",
-        "@description=" + (newer ? "Verbal tense" : "Tense") + "\n",
-      ),
-      ...(newer
-        ? { gloss: node("in\nbeginning\nbe\nthe\nword"), voice: node("3\tactive\n9\tmiddle") }
-        : { legacy_id: node("1\n2\n3\n4", "int") }),
-    };
-  }
-  return { local, github, open, example };
+  return { local, github, open };
 })();
 if (typeof module !== "undefined") module.exports = Sources;
