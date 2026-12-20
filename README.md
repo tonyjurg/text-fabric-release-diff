@@ -2,6 +2,8 @@
 
 Compare two Text-Fabric dataset versions in the browser. Inspect features, metadata, edges, node counts, missing references and token sequences by passage. Export the results as Markdown, JSON or CSV.
 
+**[BHSA-2017-2021.html](examples/BHSA-2017-2021.html)** is a standalone copy of the interactive report. On GitHub, select **Download raw file** and open the saved HTML in a browser. You can inspect and export the comparison offline without an account or API key. Recomputing from GitHub requires an internet connection.
+
 ## Choose a build
 
 | | Online version | Optional local version |
