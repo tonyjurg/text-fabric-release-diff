@@ -619,8 +619,7 @@ dialog .tabs {
 #drop.drag {
   background: #eceaff;
 }
-#pickMessage,
-#response {
+#pickMessage {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin-top: 15px;
@@ -814,5 +813,118 @@ summary {
   }
   .badge svg {
     display: none;
+  }
+}
+.tokenspan {
+  white-space: normal;
+  font-size: 17px;
+  min-width: 130px;
+}
+@media (max-width: 760px) {
+  .reportHead .actions,
+  .heading .actions {
+    flex-wrap: wrap;
+  }
+  .tabs {
+    overflow-x: auto;
+  }
+}
+#sample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 12px 18px;
+  background: #edecff;
+  color: #37366b;
+  border-radius: 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.credit {
+  font-size: 13px;
+  margin-top: 3px;
+}
+#sample button {
+  font-size: 13px;
+  color: var(--brand);
+}
+#note:not(:empty) {
+  background: #f6f7fb;
+  color: #435371;
+  margin: 0;
+  border-radius: 0;
+  padding: 10px 20px;
+  font-size: 13px;
+}
+#warning {
+  padding: 10px 16px;
+}
+#swap:disabled {
+  background: #fff;
+  opacity: 1;
+  color: #8790a4;
+}
+@media (max-width: 740px) {
+  #sample {
+    font-size: 13px;
+  }
+  #sample button {
+    width: 100%;
+  }
+  .tabs {
+    gap: 12px;
+  }
+  #showTokens {
+    font-size: 12px;
+  }
+  .tokens td {
+    white-space: normal;
+  }
+}
+@media (max-width: 700px) {
+  .tokens tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 13px;
+    border-top: 1px solid var(--line);
+  }
+  .tokens thead {
+    display: none;
+  }
+  .tokens td {
+    display: block;
+    border: none;
+    padding: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .tokens td:first-child {
+    font-weight: bold;
+  }
+  .tokens td:nth-child(2) {
+    text-align: right;
+    color: var(--soft);
+  }
+  .tokens td:nth-child(2)::before {
+    content: "Position ";
+  }
+  .tokens td:nth-child(3)::before,
+  .tokens td:nth-child(4)::before {
+    content: "Baseline";
+    display: block;
+    font-size: 12px;
+    color: var(--soft);
+  }
+  .tokens td:nth-child(4)::before {
+    content: "Target";
+  }
+  .tokens td:last-child {
+    grid-column: span 2;
+    color: var(--soft);
+  }
+  .tokens td:last-child::before {
+    content: "Tokens ";
   }
 }

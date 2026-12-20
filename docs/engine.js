@@ -224,7 +224,60 @@ const TF = (() => {
     }
     return { capture, refs, counts, schema: () => ({ types, features }) };
   }
-  function passages(a, b) {
+  // Compare ordered values within a shared section, independently of numeric node IDs.
+  // Never infer an alignment for duplicated labels or incomplete slot coverage.
+  function tokenDelta(x, y, feature, values) {
+    if (!feature || !values.every(Boolean)) return null;
+    let compared = 0,
+      skipped = 0;
+    const rows = [];
+    function sequence(ref, data) {
+      if (!ref.slots || ref.repeats) return null;
+      const out = [];
+      for (const [a, b] of ranges(ref.slots)) {
+        if (b - a + 1 > data.size) return null;
+        for (let i = a; i <= b; i++) {
+          if (!data.has(i)) return null;
+          out.push(data.get(i));
+        }
+      }
+      return out;
+    }
+    const excerpt = (seq) => (seq.length > 8 ? [...seq.slice(0, 8).map(clip), "…"] : seq.map(clip));
+    for (const [key, ref] of x) {
+      if (!y.has(key)) continue;
+      const other = y.get(key);
+      const left = sequence(ref, values[0]),
+        right = sequence(other, values[1]);
+      if (!left || !right) {
+        skipped++;
+        continue;
+      }
+      compared++;
+      let start = 0,
+        suffix = 0;
+      const limit = Math.min(left.length, right.length);
+      while (start < limit && left[start] === right[start]) start++;
+      if (start === limit && left.length === right.length) continue;
+      while (
+        suffix < limit - start &&
+        left[left.length - suffix - 1] === right[right.length - suffix - 1]
+      )
+        suffix++;
+      rows.push({
+        labels: ref.labels,
+        baselineId: ref.id,
+        targetId: other.id,
+        position: start + 1,
+        beforeCount: left.length,
+        afterCount: right.length,
+        before: excerpt(left.slice(start, left.length - suffix)),
+        after: excerpt(right.slice(start, right.length - suffix)),
+      });
+    }
+    return { feature, compared, skipped, rows };
+  }
+  function passages(a, b, feature, values) {
     const schemas = [a.schema(), b.schema()];
     try {
       if (JSON.stringify(schemas[0].types) !== JSON.stringify(schemas[1].types))
@@ -235,7 +288,14 @@ const TF = (() => {
       for (const [k, v] of x) if (!y.has(k)) rows.push({ ...v, status: "removed" });
       for (const [k, v] of y) if (!x.has(k)) rows.push({ ...v, status: "added" });
       const duplicates = [x, y].map((m) => [...m.values()].filter((r) => r.repeats));
-      return { schemas, before: x.size, after: y.size, rows, duplicates };
+      return {
+        schemas,
+        before: x.size,
+        after: y.size,
+        rows,
+        duplicates,
+        tokens: tokenDelta(x, y, feature, values),
+      };
     } catch (e) {
       return { schemas, error: e.message, rows: [] };
     }
@@ -244,6 +304,8 @@ const TF = (() => {
     const [a, b] = [structure(), structure()],
       features = [];
     const names = [...new Set([...left.keys(), ...right.keys()])];
+    const surface = ["g_cons_utf8", "text", "word"].find((name) => left.has(name) && right.has(name));
+    const values = [null, null];
     const rank = (n) => (n === "otext" ? 0 : n === "otype" ? 1 : 2);
     names.sort((x, y) => rank(x) - rank(y) || order(x, y));
     for (const name of names) {
@@ -265,6 +327,10 @@ const TF = (() => {
       };
       const f = await read(left, a),
         g = await read(right, b, f);
+      if (name === surface && f.kind === "node" && g.kind === "node") {
+        values[0] = f.data;
+        values[1] = g.data;
+      }
       features.push({ ...diff(name, f, g), sha256: { baseline: f?.hash, target: g?.hash } });
     }
     const nodes = [...new Set([...a.counts.keys(), ...b.counts.keys()])]
@@ -281,7 +347,7 @@ const TF = (() => {
       features,
       nodes,
       nodesAvailable: !!a.counts.size && !!b.counts.size,
-      passages: passages(a, b),
+      passages: passages(a, b, surface, values),
     };
   }
   return { parse, compare, diff, ranges };

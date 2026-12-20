@@ -1,8 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { parse, compare, diff } = require("../engine.js");
-const { example, local } = require("../sources.js");
+const { parse, compare, diff } = require("../docs/engine.js");
+const { example, local } = require("../docs/sources.js");
 const src = (obj) => new Map(Object.entries(obj).map(([k, v]) => [k, () => v]));
 const node = (s) => parse("f", "@node\n\n" + s);
 const edge = (s) => parse("e", "@edge\n\n" + s);
@@ -113,4 +113,40 @@ test("incompatible and overlapping hierarchies produce no spurious deletions", a
 test("invalid ZIP and empty file selection are rejected", async () => {
   await assert.rejects(local([new File(["bad"], "test.zip")]));
   await assert.rejects(local([]));
+});
+test("passage alignment detects a split even when the words shift", async () => {
+  const x = example(false),
+    y = example(false);
+  x.text = "@node\n\n1\tארם נהרים\n2\tב\n3\tג\n4\tד\n";
+  y.text = "@node\n\n1\tארם\n2\tנהרים\n3\tב\n4\tג\n5\tד\n";
+  y.oslots = y.oslots.replace("1-4\n5-8", "1-5\n6-8");
+  const r = await compare(src(x), src(y));
+  assert.equal(r.passages.rows.length, 0);
+  const t = r.passages.tokens;
+  assert.deepEqual([t.feature, t.compared, t.skipped], ["text", 1, 5]);
+  assert.deepEqual(t.rows[0].before, ["ארם נהרים"]);
+  assert.deepEqual(t.rows[0].after, ["ארם", "נהרים"]);
+  assert.equal(t.rows[0].position, 1);
+});
+test("duplicate labels are excluded from token matching", async () => {
+  const x = example(false);
+  x.verse += "29\t1\n";
+  const t = (await compare(src(x), src(x))).passages.tokens;
+  assert.equal(t.compared, 1);
+  assert.equal(t.skipped, 4);
+  assert.deepEqual(t.rows, []);
+});
+test("published BHSA report has a consistent inventory and all verse sequences", () => {
+  const raw = fs.readFileSync(__dirname + "/../docs/bhsa.js", "utf8");
+  const report = JSON.parse(raw.split("const bhsaReport = ")[1].trim().slice(0, -1));
+  assert.equal(report.features.length, 118);
+  assert.equal(report.features.filter((f) => f.status === "modified").length, 114);
+  assert.equal(report.passages.tokens.compared, 23213);
+  assert.equal(report.passages.tokens.rows.length, 5);
+  assert.equal(report.passages.tokens.skipped, 0);
+  assert.equal(report.passages.rows.length, 0);
+  assert.equal(
+    report.passages.tokens.rows.reduce((s, r) => s + r.afterCount - r.beforeCount, 0),
+    6,
+  );
 });
