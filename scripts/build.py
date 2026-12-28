@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "docs"
 PUBLIC = {
     ".nojekyll", "index.html", "app.js", "sources.js", "engine.js",
-    "worker.js", "bhsa.js", "style.css", "logo.svg",
+    "worker.js", "bhsa.js", "style.css", "logo.svg", "tje-black.png",
 }
 
 
@@ -17,8 +17,8 @@ def validate():
     for path in WEB.iterdir():
         if not path.is_file() or path.is_symlink():
             raise ValueError(path.name)
-        if re.search(r"api[ _-]?key|authorization|password|bearer |localstorage|sessionstorage",
-                     path.read_text(encoding="utf-8"), re.I):
+        if re.search(rb"api[ _-]?key|authorization|password|bearer |localstorage|sessionstorage",
+                     path.read_bytes(), re.I):
             raise ValueError(f"Possible credential handling or storage in {path.name}")
     html = (WEB / "index.html").read_text(encoding="utf-8")
     if "connect-src https://api.github.com https://raw.githubusercontent.com;" not in html:

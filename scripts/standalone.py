@@ -14,8 +14,9 @@ def read(name):
 def generate():
     validate()
     html = read("index.html").replace('href="./index.html"', 'href="#"')
-    logo = base64.b64encode(read("logo.svg").encode()).decode()
-    html = html.replace("logo.svg", "data:image/svg+xml;base64," + logo)
+    for name, mime in (("logo.svg", "image/svg+xml"), ("tje-black.png", "image/png")):
+        logo = base64.b64encode((WEB / name).read_bytes()).decode()
+        html = html.replace(name, f"data:{mime};base64," + logo)
     html = html.replace('<link rel="stylesheet" href="style.css" />',
                         "<style>" + read("style.css") + "</style>")
     html = re.sub(r'^ +<script defer src="[^"]+"></script>\n', '', html, flags=re.MULTILINE)
