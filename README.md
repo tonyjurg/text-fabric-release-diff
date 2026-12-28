@@ -120,7 +120,7 @@ To check a build against itself, select the same BHSA directory for both inputs.
 
 - [Text-Fabric file format](https://annotation.github.io/text-fabric/tf/about/fileformats.html)
 - [Text-Fabric reference reader](https://github.com/annotation/text-fabric/blob/master/tf/core/data.py)
-- 
+
 ## License
 
 Code and original documentation: [MIT](LICENSE).
