@@ -52,6 +52,7 @@ const TF = (() => {
       if (kind !== "config" && !["str", "int"].includes(type)) fail("Unsupported value type " + type);
       let next = 1,
         work = 0;
+      const repeated = new Map();
       for (i++; i < lines.length; i++) {
         if (kind === "config") {
           if (lines[i]) fail("Unexpected configuration data");
@@ -80,12 +81,16 @@ const TF = (() => {
           work += (b - a + 1) * times;
           if (work > 5000000) fail("Feature exceeds 5 million expanded assignments");
           for (let n = a; n <= b; n++) {
-            if (slots && data.has(n)) data.set(n, encode(ranges(data.get(n) + "," + v)));
-            else if (!edge || slots) data.set(n, v);
+            // Collect repeated oslots records and merge them once, after the loop.
+            if (slots && data.has(n)) {
+              if (!repeated.has(n)) repeated.set(n, [data.get(n)]);
+              repeated.get(n).push(v);
+            } else if (!edge || slots) data.set(n, v);
             else for (const [l, h] of to) for (let t = l; t <= h; t++) data.set(n + " → " + t, v);
           }
         }
       }
+      for (const [n, specs] of repeated) data.set(n, encode(ranges(specs.join(","))));
       return { kind, meta, data, slots, valued, type };
     } catch (e) {
       fail(name + ".tf, line " + (i + 1) + " · " + e.message);
@@ -300,33 +305,69 @@ const TF = (() => {
       return { schemas, error: e.message, rows: [] };
     }
   }
+  function unreadable(name, message) {
+    return {
+      name,
+      kind: "error",
+      unit: "",
+      status: "error",
+      error: message,
+      before: null,
+      after: null,
+      changes: 0,
+      added: 0,
+      removed: 0,
+      modified: 0,
+      examples: [],
+      metadata: [],
+      sha256: {},
+    };
+  }
   async function compare(left, right, progress = () => {}) {
     const [a, b] = [structure(), structure()],
       features = [];
     const names = [...new Set([...left.keys(), ...right.keys()])];
     const surface = ["g_cons_utf8", "text", "word"].find((name) => left.has(name) && right.has(name));
-    const values = [null, null];
+    const values = [null, null],
+      failed = new Set();
     const rank = (n) => (n === "otext" ? 0 : n === "otype" ? 1 : 2);
     names.sort((x, y) => rank(x) - rank(y) || order(x, y));
     for (const name of names) {
       progress(name, features.length, names.length);
-      const read = async (src, state, previous) => {
+      const read = async (src, state, previous, side) => {
         // Compute a content fingerprint even when logical assignments compare equal.
         if (!src.has(name)) return;
-        const raw = await src.get(name)();
+        let raw;
+        try {
+          raw = await src.get(name)();
+        } catch (e) {
+          throw Error(side + " · " + name + ".tf · " + e.message);
+        }
         const digest = globalThis.crypto?.subtle
           ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw))
           : null;
         const hash = digest
           ? [...new Uint8Array(digest)].map((n) => n.toString(16).padStart(2, "0")).join("")
           : null;
-        const f = hash && previous?.hash === hash ? previous : parse(name, raw);
+        let f;
+        try {
+          f = hash && previous?.hash === hash ? previous : parse(name, raw);
+        } catch (e) {
+          throw Error(side + " · " + e.message);
+        }
         f.hash = hash;
         state.capture(name, f);
         return f;
       };
-      const f = await read(left, a),
-        g = await read(right, b, f);
+      let f, g;
+      try {
+        f = await read(left, a, undefined, "Baseline");
+        g = await read(right, b, f, "Target");
+      } catch (e) {
+        failed.add(name);
+        features.push(unreadable(name, e.message));
+        continue;
+      }
       if (name === surface && f.kind === "node" && g.kind === "node") {
         values[0] = f.data;
         values[1] = g.data;
@@ -336,18 +377,27 @@ const TF = (() => {
     const nodes = [...new Set([...a.counts.keys(), ...b.counts.keys()])]
       .sort(order)
       .map((name) => ({ name, before: a.counts.get(name) ?? 0, after: b.counts.get(name) ?? 0 }));
-    const priority = ["modified", "added", "removed", "metadata", "unchanged"];
+    const priority = ["error", "modified", "added", "removed", "metadata", "unchanged"];
     features.sort(
       (x, y) =>
         priority.indexOf(x.status) - priority.indexOf(y.status) ||
         y.changes - x.changes ||
         order(x.name, y.name),
     );
+    // Passage results built from a partly read structure would be misleading.
+    const needed = ["otext", "otype", "oslots", ...a.schema().features, ...b.schema().features];
+    const broken = [...new Set(needed)].filter((n) => failed.has(n));
     return {
       features,
       nodes,
-      nodesAvailable: !!a.counts.size && !!b.counts.size,
-      passages: passages(a, b, surface, values),
+      nodesAvailable: !failed.has("otype") && !!a.counts.size && !!b.counts.size,
+      passages: broken.length
+        ? {
+            schemas: [a.schema(), b.schema()],
+            error: "Could not read " + broken.join(", "),
+            rows: [],
+          }
+        : passages(a, b, surface, values),
     };
   }
   return { parse, compare, diff, ranges };

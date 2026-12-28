@@ -33,6 +33,7 @@ const paths = {
   config: "M5 4v16M12 4v16M19 4v16M2 8h6m1 8h6m1-8h6",
   unchanged: "M4 12l5 5L20 6",
   metadata: "M12 10v8M12 6v.3",
+  error: "M12 3 2 21h20zM12 9v6m0 3v.3",
 };
 paths.passages = paths.guide;
 const icon = (k) =>
@@ -53,6 +54,7 @@ let builds = [null, null],
   request,
   loading = false;
 const labels = {
+  error: "Unreadable",
   modified: "Modified",
   added: "Added",
   removed: "Removed",
@@ -377,6 +379,12 @@ function summary() {
         b.dataset.stat === "passages" ? showTab("passages") : showTab("features", b.dataset.stat)),
   );
   const warnings = [];
+  if (c.error)
+    warnings.push(
+      "Incomplete comparison: " +
+        fmt(c.error) +
+        " feature(s) could not be read. Expand the Unreadable rows for details.",
+    );
   if (p.duplicates?.some((list) => list.length))
     warnings.push("Repeated section labels count once. See Passages for node IDs.");
   if (p.error) warnings.push("Passage comparison unavailable. " + p.error + ".");
@@ -628,6 +636,17 @@ $("rows").onclick = (e) => {
     return;
   }
   const f = visible[+tr.dataset.row];
+  if (f.error) {
+    tr.insertAdjacentHTML(
+      "afterend",
+      '<tr class="detail"><td colspan="6"><b>' +
+        esc(f.name) +
+        ".tf was not compared</b><p>" +
+        esc(f.error) +
+        "</p></td></tr>",
+    );
+    return;
+  }
   let html =
     "<b>" +
     esc(f.name) +
@@ -723,6 +742,11 @@ function markdown() {
         f.metadata.map((m) => m.key).join(", "),
       ]),
     );
+  const errors = features.filter((f) => f.error);
+  if (errors.length) {
+    lines.push("", "## Unreadable features (not compared)", "");
+    for (const f of errors) lines.push("- " + safe(f.name) + " · " + safe(f.error));
+  }
   lines.push("", "## Passage references", "");
   if (p.error) lines.push("Unavailable — " + safe(p.error));
   else {
@@ -823,6 +847,7 @@ function download(format) {
         "removed",
         "modified",
         "metadata_keys",
+        "error",
       ],
       ...report.features.map((f) => [
         f.name,
@@ -835,6 +860,7 @@ function download(format) {
         f.removed,
         f.modified,
         f.metadata.map((m) => m.key).join("|"),
+        f.error,
       ]),
     ]);
   if (format === "tokens") {

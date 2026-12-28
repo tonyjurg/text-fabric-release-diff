@@ -152,3 +152,41 @@ test("published BHSA report has a consistent inventory and all verse sequences",
     6,
   );
 });
+test("repeated oslots records merge in linear time", () => {
+  let raw = "";
+  for (let i = 0; i < 20000; i++) raw += "30000\t" + (2 * i + 1) + "\n";
+  raw += "30000\t2\n";
+  const started = Date.now();
+  const f = parse("oslots", "@edge\n\n" + raw);
+  assert.ok(f.data.get(30000).startsWith("1-3,5,7"));
+  assert.ok(Date.now() - started < 5000);
+});
+test("an unreadable feature does not abort the comparison", async () => {
+  const x = sections(),
+    y = { ...sections(), text: "@node\n\n0\tbroken\n" };
+  const r = await compare(src(x), src(y));
+  assert.equal(r.features[0].status, "error");
+  assert.match(r.features[0].error, /^Target · text\.tf, line 3/);
+  assert.equal(r.features.length, 6);
+  assert.equal(r.passages.tokens, null);
+  assert.equal(r.passages.error, undefined);
+});
+test("an unreadable structural feature disables passage results", async () => {
+  const y = { ...sections(), otype: "broken" };
+  const r = await compare(src(sections()), src(y));
+  assert.match(r.passages.error, /otype/);
+  assert.equal(r.nodesAvailable, false);
+});
+test("repository input accepts common URL forms", async () => {
+  const { github } = require("../docs/sources.js");
+  const original = globalThis.fetch,
+    seen = [];
+  globalThis.fetch = async (url) => (seen.push(url), { ok: false, status: 404 });
+  try {
+    for (const repo of ["https://github.com/a/b.git", "github.com/a/b/", "a/b"])
+      await assert.rejects(github(repo, "main", "tf"), /GitHub 404/);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(new Set(seen), new Set(["https://api.github.com/repos/a/b/commits/main"]));
+});

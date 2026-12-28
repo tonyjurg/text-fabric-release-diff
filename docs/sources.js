@@ -112,8 +112,9 @@ const Sources = (() => {
   async function github(repo, ref, path, signal) {
     repo = repo
       .trim()
-      .replace(/^https:\/\/github\.com\//, "")
-      .replace(/\/$/, "");
+      .replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "")
+      .replace(/\/$/, "")
+      .replace(/\.git$/, "");
     path = path.trim().replace(/^\/+|\/+$/g, "");
     if (
       !/^[\w-]+\/[\w.-]+$/.test(repo) ||

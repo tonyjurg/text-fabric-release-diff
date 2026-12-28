@@ -388,6 +388,10 @@ p {
   background: #edf1f6;
   color: #536176;
 }
+.error {
+  background: #b63453;
+  color: #fff;
+}
 .metadata {
   background: #fff2d6;
   color: #955300;
